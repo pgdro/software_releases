@@ -1,0 +1,256 @@
+/** Copyright 2026 Daniel-Gheorghe Popiniuc */
+package io.github.pgdro.software.releases.cli.commands;
+
+import io.github.pgdro.tools.core.ConfigurationClass;
+import io.github.pgdro.tools.core.InteractiveInputClass;
+import io.github.pgdro.tools.core.log.LogExposureClass;
+import io.github.pgdro.tools.core.web.RemoteInformationRetrievalClass;
+import io.github.pgdro.tools.dynamic.database.DatabaseOperationsClass;
+import io.github.pgdro.tools.dynamic.database.DatabaseSpecificSqLiteClass;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
+import picocli.CommandLine;
+import picocli.CommandLine.Mixin;
+
+/**
+ * Retrieves latest version details for Maven packages
+ */
+@CommandLine.Command(
+        name = "GetLatestVersionForMavenPackages",
+        description = "Retrieves latest version details for Maven packages")
+public class GetLatestVersionForMavenPackages implements Runnable {
+    /** Cached time zones */
+    private static final Map<String, DbStructureRecord> CACHE = new ConcurrentHashMap<>();
+    /** Constant for kitFile */
+    private static String STR_KIT_FILE = "kitFile";
+
+    /**
+     * adds the options defined in
+     * CommonInteractiveClass.LocalDatabaseFileMixinClass to this command
+     */
+    @Mixin
+    private final InteractiveInputClass.LocalDatabaseFileMixinClass optLocalDbFile
+            = new InteractiveInputClass.LocalDatabaseFileMixinClass();
+
+    /** Record for ZoneInfo */
+    /* default */ public record DbStructureRecord(
+        String rawFileNameGet,
+        String getPurpose,
+        String rawFileNameAdd,
+        String addPurpose,
+        String idColumnName) {}
+
+    static {
+        loadDatabaseStructureRecord();
+    }
+
+    /**
+     * Private constructor to prevent instantiation
+     */
+    protected GetLatestVersionForMavenPackages() {
+        // intentionally left blank
+    }
+    /**
+     * Main logic of the command
+     */
+    @Override
+    public void run() {
+        DatabaseSpecificSqLiteClass.setInternalDatabase(optLocalDbFile.getLocalDbFile());
+        // initiate SQLite connection and statement
+        try (Connection sqLiteConnection = DatabaseSpecificSqLiteClass.getSqLiteConnection();
+                Statement sqLiteStatement = DatabaseOperationsClass.ConnectivitySubClass.createSqlStatement(
+                        ConfigurationClass.STR_SQLITE,
+                        sqLiteConnection)) {
+            final String strQueryToUse = DatabaseOperationsClass.getPreDefinedQuery(ConfigurationClass.STR_SQLITE,
+                    "MavenPackageDetails.sql");
+            final Properties rsProperties = new Properties();
+            rsProperties.put(DatabaseOperationsClass.STR_PURPOSE,
+                    "List Maven packages within local database for latest version check and update if newer found");
+            rsProperties.put(DatabaseOperationsClass.STR_QUERY2USE, strQueryToUse);
+            final List<Properties> mavenPackages = DatabaseOperationsClass
+                    .ResultSettingSubClass
+                    .getResultSetStandardized(sqLiteStatement, rsProperties, new Properties());
+            mavenPackages.forEach(pkgProperties -> {
+                final String knownLatesVersion = pkgProperties.getProperty("Latest release version");
+                final Properties crtStats = getPackageStats(pkgProperties);
+                final String foundLatesVersion = crtStats.getProperty("Latest Version");
+                if (foundLatesVersion.compareTo(knownLatesVersion) == 0) {
+                    final String strFeedback = String.format("Found version %s"
+                            + " matches most recent reflected version %s,"
+                            + " hence no further action for %s package will take plase",
+                            foundLatesVersion,
+                            knownLatesVersion,
+                            pkgProperties.getProperty("ProductPackage"));
+                    LogExposureClass.LOGGER.info(strFeedback);
+                } else {
+                    final long lngVersionId = getIdIfExistsOtherwiseInsertIt(
+                            sqLiteStatement,
+                            pkgProperties,
+                            crtStats,
+                            ConfigurationClass.STR_VERSION);
+                    final long lngKitFileId = getIdIfExistsOtherwiseInsertIt(
+                            sqLiteStatement,
+                            pkgProperties,
+                            crtStats,
+                            STR_KIT_FILE);
+                    final String newChecksum = "{\"" + crtStats.getProperty("Checksum Algorythm") + "\":"
+                            + "\"" + crtStats.getProperty("Checksum Value") + "\"}";
+                    final String rawQueryId = DatabaseOperationsClass.getPreDefinedQuery(
+                            ConfigurationClass.STR_SQLITE,
+                            "DmlInsertNewVersionFiles.sql");
+                    final String addQueryInstId = String.format(
+                            rawQueryId,
+                            lngVersionId,
+                            Integer.parseUnsignedInt(pkgProperties.getProperty("File Installed Id")),
+                            "InstalledIdentifier",
+                            newChecksum);
+                    LogExposureClass.LOGGER.info(addQueryInstId);
+                    DatabaseOperationsClass.executeQueryWithoutResultSet(
+                            sqLiteStatement,
+                            "Add InstalledIdentifier file for newly added version",
+                            addQueryInstId);
+                    final String addQueryKitId = String.format(
+                            rawQueryId,
+                            lngVersionId,
+                            lngKitFileId,
+                            "Kit",
+                            newChecksum);
+                    LogExposureClass.LOGGER.info(addQueryKitId);
+                    DatabaseOperationsClass.executeQueryWithoutResultSet(
+                            sqLiteStatement,
+                            "Add Kit file for newly added version",
+                            addQueryKitId);
+                }
+            });
+        } catch(SQLException el){
+            final String strFeedbackErr = String.format("%s connection has failed at %s: %s",
+                    ConfigurationClass.STR_SQLITE,
+                    Arrays.toString(el.getStackTrace()),
+                    el.getLocalizedMessage()
+            );
+            LogExposureClass.LOGGER.error(strFeedbackErr);
+        }
+    }
+
+    /**
+     * ID retrieve or insert then re-retrieve
+     * @param sqLiteStatement input SQLite statement
+     * @param inPkgProperties input Maven package Properties
+     * @param inStats input Maven package statistics
+     * @param inType input type
+     * @return id as long
+     */
+    private static long getIdIfExistsOtherwiseInsertIt(
+            final Statement sqLiteStatement,
+            final Properties inPkgProperties,
+            final Properties inStats,
+            final String inType)
+    {
+        final String strRawQueryGet = DatabaseOperationsClass.getPreDefinedQuery(
+                ConfigurationClass.STR_SQLITE,
+                CACHE.get(inType).rawFileNameGet);
+        final String strRawQueryAdd = DatabaseOperationsClass.getPreDefinedQuery(
+                ConfigurationClass.STR_SQLITE,
+                CACHE.get(inType).rawFileNameAdd);
+        String qryRetrieve = "";
+        String qryNewVersion = "";
+        if (ConfigurationClass.STR_VERSION.equalsIgnoreCase(inType)) {
+            final String foundLatestVersion = inStats.getProperty("Latest Version");
+            qryRetrieve = String.format(strRawQueryGet,
+                    Integer.parseUnsignedInt(inPkgProperties.get("BranchId").toString()),
+                    foundLatestVersion);
+            qryNewVersion = String.format(strRawQueryAdd,
+                    Integer.parseUnsignedInt(inPkgProperties.get("BranchId").toString()),
+                    foundLatestVersion,
+                    inStats.getProperty("Last Modified UTC"));
+        }
+        if (STR_KIT_FILE.equalsIgnoreCase(inType)) {
+            qryRetrieve = String.format(strRawQueryGet,
+                    inStats.getProperty("File"),
+                    inStats.getProperty("URL"));
+            qryNewVersion = String.format(strRawQueryAdd,
+                    inStats.getProperty("File"),
+                    inStats.getProperty("URL"));
+        }
+        LogExposureClass.LOGGER.info(qryRetrieve);
+        final Properties rsProperties = DatabaseOperationsClass.packageResultSetProperties(
+                CACHE.get(inType).getPurpose,
+                qryRetrieve,
+                DatabaseOperationsClass.STR_VALUES);
+        final List<Properties> resultSetGet = DatabaseOperationsClass
+                .ResultSettingSubClass
+                .getResultSetStandardized(sqLiteStatement, rsProperties, new Properties());
+        final String strFeedback = String.format("Result-set following retrieval of %s is %s",
+                inType,
+                resultSetGet.toString());
+        LogExposureClass.LOGGER.info(strFeedback);
+        long idToReturn;
+        if (resultSetGet.isEmpty()) {
+            LogExposureClass.LOGGER.info(qryNewVersion);
+            DatabaseOperationsClass.executeQueryWithoutResultSet(sqLiteStatement,
+                    CACHE.get(inType).addPurpose,
+                    qryNewVersion);
+            idToReturn = getIdIfExistsOtherwiseInsertIt(sqLiteStatement, inPkgProperties, inStats, inType);
+        } else {
+            idToReturn = Long.parseUnsignedLong(resultSetGet.getFirst().getProperty(CACHE.get(inType).idColumnName));
+        }
+        return idToReturn;
+    }
+
+    /**
+     * Get Maven package statistics
+     * @param pkgProperties input Maven package properties
+     * @return Properties
+     */
+    private static Properties getPackageStats(final Properties pkgProperties) {
+        final String pkgFeedback = String.format("Package attributes from internal database is %s",
+                pkgProperties.toString());
+        LogExposureClass.LOGGER.info(pkgFeedback);
+        RemoteInformationRetrievalClass.setRelevantPackageName(
+                pkgProperties.getProperty("ProductPackage"));
+        RemoteInformationRetrievalClass.setRelevantPackagingValue(
+                pkgProperties.getProperty("ProductPackaging"));
+        final boolean onlyStableVers = InteractiveInputClass.ARITY_ONLY_ONE
+                .equalsIgnoreCase(pkgProperties.getProperty("ProductOnlyStable"));
+        final String strFeedeback = String.format("For package %s and packaging %s will be looking for %s",
+                pkgProperties.getProperty("ProductPackage"),
+                pkgProperties.getProperty("ProductPackaging"),
+                onlyStableVers ? "latestVersion as this package only has Stable Releases" :
+                    "stable releases by analyzing all versions while ignoring pre-releases");
+        LogExposureClass.LOGGER.info(strFeedeback);
+        final Properties crtStats = RemoteInformationRetrievalClass
+                .MavenSubClass
+                .getLatestVersionStatisticsFromMavenCentralRepository(onlyStableVers);
+        final String statsFeedback = String.format("Package restrieved statistics are %s",
+                crtStats.toString());
+        LogExposureClass.LOGGER.info(statsFeedback);
+        return crtStats;
+    }
+
+    /**
+     * Loader for CACHE
+     */
+    private static void loadDatabaseStructureRecord() {
+        CACHE.put(ConfigurationClass.STR_VERSION,
+                new DbStructureRecord(
+                        "DqlGetMavenPackageVersionId.sql",
+                        "Retrieve latest version from local database",
+                        "DmlInsertMavenPackageNewVersion.sql",
+                        "Insert newly found version",
+                        "VersionId"));
+        CACHE.put(STR_KIT_FILE,
+                new DbStructureRecord(
+                        "DqlGetNewKitFile.sql",
+                        "Retrieve kit file for latest version from local database",
+                        "DmlInsertNewKitFile.sql",
+                        "Insert Kit file for newly found version",
+                        "FileId"));
+    }
+
+}

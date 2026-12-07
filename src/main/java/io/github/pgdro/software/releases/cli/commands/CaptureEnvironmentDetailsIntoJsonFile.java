@@ -1,3 +1,4 @@
+/** Copyright 2026 Daniel-Gheorghe Popiniuc */
 package io.github.pgdro.software.releases.cli.commands;
 
 import io.github.pgdro.software.releases.environment.EnvironmentCapturingAssembleClass;

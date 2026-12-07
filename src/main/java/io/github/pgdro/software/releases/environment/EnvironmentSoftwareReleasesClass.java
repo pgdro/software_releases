@@ -51,7 +51,7 @@ public final class EnvironmentSoftwareReleasesClass {
                         + "<br/>["
                         + recordProperties.get("BranchId")
                         + "]</span></a>");
-                newProperties.put("Version",
+                newProperties.put(ConfigurationClass.STR_VERSION,
                         recordProperties.get("Latest release version")
                         + "<div style=\"text-align:right;\">["
                         + recordProperties.get("VersionId")

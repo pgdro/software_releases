@@ -149,7 +149,8 @@ public final class WebBodyClass {
         String strReturn = "No software releases found.";
         final List<Properties> softwareReleases = EnvironmentSoftwareReleasesClass.consolidateSoftwareReleases();
         if (!softwareReleases.isEmpty()) {
-            final List<String> desiredOrder = List.of("Organization", "Product", "Version", "Date", "Files");
+            final List<String> desiredOrder = List.of("Organization", "Product",
+                ConfigurationClass.STR_VERSION, "Date", "Files");
             final List<SequencedMap<Object, Object>> orderedList = softwareReleases.stream()
                     .map(prop -> BasicStructuresClass.ListAndMapSubClass.sortProperties(prop, desiredOrder))
                     .toList();
