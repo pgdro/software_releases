@@ -4,12 +4,13 @@ package io.github.pgdro.software.releases.cli.commands;
 import io.github.pgdro.tools.core.ConfigurationClass;
 import io.github.pgdro.tools.core.InteractiveInputClass;
 import io.github.pgdro.tools.core.log.LogExposureClass;
-import io.github.pgdro.tools.core.web.RemoteInformationRetrievalClass;
+import io.github.pgdro.tools.core.remote.MavenCentralInformationRetrievalClass;
 import io.github.pgdro.tools.dynamic.database.DatabaseOperationsClass;
 import io.github.pgdro.tools.dynamic.database.DatabaseSpecificSqLiteClass;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +29,7 @@ public class GetLatestVersionForMavenPackages implements Runnable {
     /** Cached time zones */
     private static final Map<String, DbStructureRecord> CACHE = new ConcurrentHashMap<>();
     /** Constant for kitFile */
-    private static String STR_KIT_FILE = "kitFile";
+    private static final String STR_KIT_FILE = "kitFile";
 
     /**
      * adds the options defined in
@@ -56,6 +57,7 @@ public class GetLatestVersionForMavenPackages implements Runnable {
     protected GetLatestVersionForMavenPackages() {
         // intentionally left blank
     }
+
     /**
      * Main logic of the command
      */
@@ -77,55 +79,25 @@ public class GetLatestVersionForMavenPackages implements Runnable {
                     .ResultSettingSubClass
                     .getResultSetStandardized(sqLiteStatement, rsProperties, new Properties());
             mavenPackages.forEach(pkgProperties -> {
-                final String knownLatesVersion = pkgProperties.getProperty("Latest release version");
-                final Properties crtStats = getPackageStats(pkgProperties);
-                final String foundLatesVersion = crtStats.getProperty("Latest Version");
-                if (foundLatesVersion.compareTo(knownLatesVersion) == 0) {
-                    final String strFeedback = String.format("Found version %s"
-                            + " matches most recent reflected version %s,"
-                            + " hence no further action for %s package will take plase",
-                            foundLatesVersion,
-                            knownLatesVersion,
-                            pkgProperties.getProperty("ProductPackage"));
-                    LogExposureClass.LOGGER.info(strFeedback);
+                final String currentPackage = pkgProperties.getProperty("ProductPackage");
+                MavenCentralInformationRetrievalClass
+                        .setRelevantPackageName(currentPackage);
+                final String actualLastModifUtc = MavenCentralInformationRetrievalClass
+                        .getMavenMetadataXmlLastModifiedUtcAttributeValue();
+                final boolean haveToProceed = captureMavenMetadataXmlLastModifiedUtcValueIfOlderOrMissing(
+                        sqLiteStatement,
+                        pkgProperties,
+                        actualLastModifUtc);
+                if (haveToProceed) {
+                    determinationMavenPackageLatestVersion(sqLiteStatement, pkgProperties, currentPackage);
                 } else {
-                    final long lngVersionId = getIdIfExistsOtherwiseInsertIt(
-                            sqLiteStatement,
-                            pkgProperties,
-                            crtStats,
-                            ConfigurationClass.STR_VERSION);
-                    final long lngKitFileId = getIdIfExistsOtherwiseInsertIt(
-                            sqLiteStatement,
-                            pkgProperties,
-                            crtStats,
-                            STR_KIT_FILE);
-                    final String newChecksum = "{\"" + crtStats.getProperty("Checksum Algorythm") + "\":"
-                            + "\"" + crtStats.getProperty("Checksum Value") + "\"}";
-                    final String rawQueryId = DatabaseOperationsClass.getPreDefinedQuery(
-                            ConfigurationClass.STR_SQLITE,
-                            "DmlInsertNewVersionFiles.sql");
-                    final String addQueryInstId = String.format(
-                            rawQueryId,
-                            lngVersionId,
-                            Integer.parseUnsignedInt(pkgProperties.getProperty("File Installed Id")),
-                            "InstalledIdentifier",
-                            newChecksum);
-                    LogExposureClass.LOGGER.info(addQueryInstId);
-                    DatabaseOperationsClass.executeQueryWithoutResultSet(
-                            sqLiteStatement,
-                            "Add InstalledIdentifier file for newly added version",
-                            addQueryInstId);
-                    final String addQueryKitId = String.format(
-                            rawQueryId,
-                            lngVersionId,
-                            lngKitFileId,
-                            "Kit",
-                            newChecksum);
-                    LogExposureClass.LOGGER.info(addQueryKitId);
-                    DatabaseOperationsClass.executeQueryWithoutResultSet(
-                            sqLiteStatement,
-                            "Add Kit file for newly added version",
-                            addQueryKitId);
+                    final String strFeedeback = String.format("For package %s"
+                            + " following analysis of maven-metadata.xml resulted in finding"
+                            + " same Last-Modified-UTC (%s) value as known on inside local database, "
+                            + "hence no further proceeding is neccessary",
+                            currentPackage,
+                            pkgProperties.getProperty("ProductLastModifiedUtc"));
+                    LogExposureClass.LOGGER.info(strFeedeback);
                 }
             });
         } catch(SQLException el){
@@ -135,6 +107,106 @@ public class GetLatestVersionForMavenPackages implements Runnable {
                     el.getLocalizedMessage()
             );
             LogExposureClass.LOGGER.error(strFeedbackErr);
+        }
+    }
+
+    /**
+     * Capture maven-metadata.xml Last-Modified-Utc value if older / missing
+     * @param sqLiteStatement SQLite statement
+     * @param inPkgProperties input package Properties
+     * @param actualLastModifUtc current Last-Modified-UTC
+     * @return boolean
+     */
+    private static boolean captureMavenMetadataXmlLastModifiedUtcValueIfOlderOrMissing(
+            final Statement sqLiteStatement,
+            final Properties inPkgProperties,
+            final String actualLastModifUtc
+    ) {
+        boolean haveToProceed = false;
+        String strPurpose = "unknown";
+        final String knownLastModifUtc = inPkgProperties.getProperty("ProductLastModifiedUtc", "");
+        if (knownLastModifUtc.isEmpty()) {
+            haveToProceed = true;
+            strPurpose = "Add missing mavenMetadataLastModifiedUtc attribute to Product";
+        } else if (knownLastModifUtc.equalsIgnoreCase(actualLastModifUtc)) {
+            strPurpose = "actualLastUtc == knownLastUtc";
+        } else {
+            final ZonedDateTime actualLastUtc = ZonedDateTime.parse(actualLastModifUtc.replace(" ", "T") + "Z");
+            final ZonedDateTime knownLastUtc = ZonedDateTime.parse(knownLastModifUtc.replace(" ", "T") + "Z");
+            if (actualLastUtc.isAfter(knownLastUtc)) {
+                strPurpose = "Update mavenMetadataLastModifiedUtc attribute with newer value to Product";
+            }
+        }
+        if (haveToProceed) {
+            final String strRawQueryProd = DatabaseOperationsClass.getPreDefinedQuery(
+                    ConfigurationClass.STR_SQLITE,
+                    "DmlUpdateProductJsonDetails.sql");
+            final String strQueryModify = String.format(strRawQueryProd,
+                    "JSON_SET(\"ProductJsonDetails\", '$.mavenMetadataLastModifiedUtc', '" + actualLastModifUtc + "')",
+                    Integer.parseUnsignedInt(inPkgProperties.getProperty("ProductId")));
+            LogExposureClass.LOGGER.info(strQueryModify);
+            DatabaseOperationsClass.executeQueryWithoutResultSet(sqLiteStatement,
+                    strPurpose,
+                    strQueryModify);
+        }
+        return haveToProceed;
+    }
+
+    private static void determinationMavenPackageLatestVersion(
+            final Statement sqLiteStatement,
+            final Properties inPkgProperties,
+            final String inMavenPackage
+    ) {
+        // only proceed if actualLastModifUtc is newer than knownLastModifUtc
+        final String knownLatesVersion = inPkgProperties.getProperty("Latest release version");
+        final Properties crtStats = getPackageStats(inPkgProperties, inMavenPackage);
+        final String foundLatesVersion = crtStats.getProperty("Latest Version");
+        if (foundLatesVersion.compareTo(knownLatesVersion) == 0) {
+            final String strFeedback = String.format("Found version %s"
+                    + " matches most recent reflected version %s,"
+                    + " hence no further action for %s package will take place",
+                    foundLatesVersion,
+                    knownLatesVersion,
+                    inMavenPackage);
+            LogExposureClass.LOGGER.info(strFeedback);
+        } else {
+            final long lngVersionId = getIdIfExistsOtherwiseInsertIt(
+                    sqLiteStatement,
+                    inPkgProperties,
+                    crtStats,
+                    ConfigurationClass.STR_VERSION);
+            final long lngKitFileId = getIdIfExistsOtherwiseInsertIt(
+                    sqLiteStatement,
+                    inPkgProperties,
+                    crtStats,
+                    STR_KIT_FILE);
+            final String newChecksum = "{\"" + crtStats.getProperty("Checksum Algorythm") + "\":"
+                    + "\"" + crtStats.getProperty("Checksum Value") + "\"}";
+            final String rawQueryId = DatabaseOperationsClass.getPreDefinedQuery(
+                    ConfigurationClass.STR_SQLITE,
+                    "DmlInsertNewVersionFiles.sql");
+            final String addQueryInstId = String.format(
+                    rawQueryId,
+                    lngVersionId,
+                    Integer.parseUnsignedInt(inPkgProperties.getProperty("File Installed Id")),
+                    "InstalledIdentifier",
+                    newChecksum);
+            LogExposureClass.LOGGER.info(addQueryInstId);
+            DatabaseOperationsClass.executeQueryWithoutResultSet(
+                    sqLiteStatement,
+                    "Add InstalledIdentifier file for newly added version",
+                    addQueryInstId);
+            final String addQueryKitId = String.format(
+                    rawQueryId,
+                    lngVersionId,
+                    lngKitFileId,
+                    "Kit",
+                    newChecksum);
+            LogExposureClass.LOGGER.info(addQueryKitId);
+            DatabaseOperationsClass.executeQueryWithoutResultSet(
+                    sqLiteStatement,
+                    "Add Kit file for newly added version",
+                    addQueryKitId);
         }
     }
 
@@ -168,7 +240,7 @@ public class GetLatestVersionForMavenPackages implements Runnable {
             qryNewVersion = String.format(strRawQueryAdd,
                     Integer.parseUnsignedInt(inPkgProperties.get("BranchId").toString()),
                     foundLatestVersion,
-                    inStats.getProperty("Last Modified UTC"));
+                    inStats.getProperty("Last-Modified-UTC"));
         }
         if (STR_KIT_FILE.equalsIgnoreCase(inType)) {
             qryRetrieve = String.format(strRawQueryGet,
@@ -208,24 +280,23 @@ public class GetLatestVersionForMavenPackages implements Runnable {
      * @param pkgProperties input Maven package properties
      * @return Properties
      */
-    private static Properties getPackageStats(final Properties pkgProperties) {
+    private static Properties getPackageStats(final Properties pkgProperties, final String inMavenPackage) {
         final String pkgFeedback = String.format("Package attributes from internal database is %s",
                 pkgProperties.toString());
         LogExposureClass.LOGGER.info(pkgFeedback);
-        RemoteInformationRetrievalClass.setRelevantPackageName(
-                pkgProperties.getProperty("ProductPackage"));
-        RemoteInformationRetrievalClass.setRelevantPackagingValue(
-                pkgProperties.getProperty("ProductPackaging"));
+        final String crtPackaging = pkgProperties.getProperty("ProductPackaging");
+        MavenCentralInformationRetrievalClass.setRelevantPackagingValue(crtPackaging);
+        final String chkSumAlgorithm = pkgProperties.getProperty("ProductDefaultChecksumAlgorithm", "SHA-256");
+        MavenCentralInformationRetrievalClass.setRelevantPackageChecksumAlgorithm(chkSumAlgorithm);
         final boolean onlyStableVers = InteractiveInputClass.ARITY_ONLY_ONE
                 .equalsIgnoreCase(pkgProperties.getProperty("ProductOnlyStable"));
         final String strFeedeback = String.format("For package %s and packaging %s will be looking for %s",
-                pkgProperties.getProperty("ProductPackage"),
-                pkgProperties.getProperty("ProductPackaging"),
+                inMavenPackage,
+                crtPackaging,
                 onlyStableVers ? "latestVersion as this package only has Stable Releases" :
                     "stable releases by analyzing all versions while ignoring pre-releases");
         LogExposureClass.LOGGER.info(strFeedeback);
-        final Properties crtStats = RemoteInformationRetrievalClass
-                .MavenSubClass
+        final Properties crtStats = MavenCentralInformationRetrievalClass
                 .getLatestVersionStatisticsFromMavenCentralRepository(onlyStableVers);
         final String statsFeedback = String.format("Package restrieved statistics are %s",
                 crtStats.toString());

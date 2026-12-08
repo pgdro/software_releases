@@ -39,11 +39,16 @@ WITH
             , "ci"."ProductName"                                                AS "ProductName"
             , "ci"."BranchName"                                                 AS "BranchName"
             , "ci"."ProductId"                                                  AS "ProductId"
+            , "ci"."ProductJsonDetails"                                         AS "ProductJsonDetails"
             , JSON_EXTRACT("ci"."ProductJsonDetails", '$.groupId')
                 || ':'
                 || JSON_EXTRACT("ci"."ProductJsonDetails", '$.artifactId')      AS "ProductPackage"
             , JSON_EXTRACT("ci"."ProductJsonDetails", '$.packaging')            AS "ProductPackaging"
             , JSON_EXTRACT("ci"."ProductJsonDetails", '$.onlyStable')           AS "ProductOnlyStable"
+            , JSON_EXTRACT("ci"."ProductJsonDetails",
+                '$.mavenMetadataLastModifiedUtc')                               AS "ProductLastModifiedUtc"
+            , JSON_EXTRACT("ci"."ProductJsonDetails",
+                '$.defaultChecksumAlgorithm')                                   AS "ProductDefaultChecksumAlgorithm"
             , "ci"."BranchId"                                                   AS "BranchId"
             , "bv"."VersionId"                                                  AS "VersionId"
             , "ci"."Releases"                                                   AS "Releases"
