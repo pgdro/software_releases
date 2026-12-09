@@ -134,13 +134,15 @@ public class GetLatestVersionForMavenPackages implements Runnable {
         boolean haveToProceed = false;
         String strPurpose = "unknown";
         final String knownLastModifUtc = inPkgProperties.getProperty("ProductLastModifiedUtc", "");
-        if (knownLastModifUtc.isEmpty()) {
+        if (ConfigurationClass.STR_NULL.equalsIgnoreCase(knownLastModifUtc)) {
             haveToProceed = true;
             strPurpose = "Add missing mavenMetadataLastModifiedUtc attribute to Product";
         } else if (knownLastModifUtc.equalsIgnoreCase(actualLastModifUtc)) {
             strPurpose = "actualLastUtc == knownLastUtc";
         } else {
-            LogExposureClass.LOGGER.info(actualLastModifUtc);
+            LogExposureClass.LOGGER.debug("Actual Last-Modified-UTC value is {} vs. Know which is {}",
+                    actualLastModifUtc,
+                    knownLastModifUtc);
             final ZonedDateTime actualLastUtc = ZonedDateTime.parse(actualLastModifUtc.replace(" ", "T") + "Z");
             final ZonedDateTime knownLastUtc = ZonedDateTime.parse(knownLastModifUtc.replace(" ", "T") + "Z");
             if (actualLastUtc.isAfter(knownLastUtc)) {

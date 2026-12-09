@@ -8,7 +8,6 @@ WITH
             , "pb"."ProductId"                                                  AS "ProductId"
             , "pb"."BranchId"                                                   AS "BranchId"
             , JSON_EXTRACT("pb"."BranchURLs", '$.Releases')                     AS "Releases"
-            , "pb"."BranchVersioningJson"                                       AS "BranchVersioningJson"
             , MAX("bv"."VersionId") OVER
                 (PARTITION BY
                       "o"."OrganizationName"
