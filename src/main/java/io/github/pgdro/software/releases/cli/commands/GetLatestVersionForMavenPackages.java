@@ -84,20 +84,29 @@ public class GetLatestVersionForMavenPackages implements Runnable {
                         .setRelevantPackageName(currentPackage);
                 final String actualLastModifUtc = MavenCentralInformationRetrievalClass
                         .getMavenMetadataXmlLastModifiedUtcAttributeValue();
-                final boolean haveToProceed = captureMavenMetadataXmlLastModifiedUtcValueIfOlderOrMissing(
-                        sqLiteStatement,
-                        pkgProperties,
-                        actualLastModifUtc);
-                if (haveToProceed) {
-                    determinationMavenPackageLatestVersion(sqLiteStatement, pkgProperties, currentPackage);
-                } else {
+                if (actualLastModifUtc == null) {
                     final String strFeedeback = String.format("For package %s"
-                            + " following analysis of maven-metadata.xml resulted in finding"
-                            + " same Last-Modified-UTC (%s) value as known on inside local database, "
-                            + "hence no further proceeding is neccessary",
-                            currentPackage,
-                            pkgProperties.getProperty("ProductLastModifiedUtc"));
+                            + " following analysis of maven-metadata.xml"
+                            + " could not be completed, "
+                            + "hence any analysis will skip this package",
+                            currentPackage);
                     LogExposureClass.LOGGER.info(strFeedeback);
+                } else {
+                    final boolean haveToProceed = captureMavenMetadataXmlLastModifiedUtcValueIfOlderOrMissing(
+                            sqLiteStatement,
+                            pkgProperties,
+                            actualLastModifUtc);
+                    if (haveToProceed) {
+                        determinationMavenPackageLatestVersion(sqLiteStatement, pkgProperties, currentPackage);
+                    } else {
+                        final String strFeedeback = String.format("For package %s"
+                                + " following analysis of maven-metadata.xml resulted in finding"
+                                + " same Last-Modified-UTC (%s) value as known on inside local database, "
+                                + "hence no further proceeding is neccessary",
+                                currentPackage,
+                                pkgProperties.getProperty("ProductLastModifiedUtc"));
+                        LogExposureClass.LOGGER.info(strFeedeback);
+                    }
                 }
             });
         } catch(SQLException el){
@@ -131,6 +140,7 @@ public class GetLatestVersionForMavenPackages implements Runnable {
         } else if (knownLastModifUtc.equalsIgnoreCase(actualLastModifUtc)) {
             strPurpose = "actualLastUtc == knownLastUtc";
         } else {
+            LogExposureClass.LOGGER.info(actualLastModifUtc);
             final ZonedDateTime actualLastUtc = ZonedDateTime.parse(actualLastModifUtc.replace(" ", "T") + "Z");
             final ZonedDateTime knownLastUtc = ZonedDateTime.parse(knownLastModifUtc.replace(" ", "T") + "Z");
             if (actualLastUtc.isAfter(knownLastUtc)) {
