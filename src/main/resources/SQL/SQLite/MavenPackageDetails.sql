@@ -30,7 +30,7 @@ WITH
                 "pb"."BranchId"       = "bv"."BranchId"
         WHERE
                 "pb"."BranchStatus"         IN ('Active', 'Innovation', 'LTS')
-            AND "p"."ProductJsonDetails"    IS NOT NULL
+            AND "p"."ProductJsonDetails"    %s
     ),
     "CTE__FINAL"                                                                AS (
         SELECT
@@ -74,7 +74,7 @@ WITH
                     "ci"."BranchId"              = "bv"."BranchId"
                 AND "ci"."Latest VersionId"      = "bv"."VersionId"
         WHERE
-            "Releases" LIKE 'https://repo1.maven.org/maven2/%'
+            "Releases" LIKE 'https://repo1.maven.org/maven2/%%'
     ),
     "CTE__Constants"                                                            AS (
         SELECT

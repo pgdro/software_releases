@@ -30,6 +30,8 @@ public class GetLatestVersionForMavenPackages implements Runnable {
     private static final Map<String, DbStructureRecord> CACHE = new ConcurrentHashMap<>();
     /** Constant for kitFile */
     private static final String STR_KIT_FILE = "kitFile";
+    /** Constant for 1 */
+    private static final int INT_SINGLE = 1;
 
     /**
      * adds the options defined in
@@ -38,6 +40,15 @@ public class GetLatestVersionForMavenPackages implements Runnable {
     @Mixin
     private final InteractiveInputClass.LocalDatabaseFileMixinClass optLocalDbFile
             = new InteractiveInputClass.LocalDatabaseFileMixinClass();
+    /**
+     * packageName to consider (1 or many)
+     */
+    @CommandLine.Option(
+            names = {"-pkg", "--packageName"},
+            description = "package name in the format <groupId>:<artifactId>",
+            arity = InteractiveInputClass.ARITY_ONE_OR_MORE,
+            required = false)
+    private static String[] packageNames;
 
     /** Record for ZoneInfo */
     /* default */ public record DbStructureRecord(
@@ -58,6 +69,18 @@ public class GetLatestVersionForMavenPackages implements Runnable {
         // intentionally left blank
     }
 
+    private final String buildPackageNameFiltering() {
+        String strReturn = "";
+        if (packageNames == null ) {
+            strReturn = "IS NOT NULL"; // considering everything
+        } else if (packageNames.length == INT_SINGLE) {
+            strReturn = "= '" + packageNames[0] + "'";
+        } else if (packageNames.length > INT_SINGLE) {
+            strReturn = "IN('" + String.join("','", packageNames) + "')";
+        }
+        return strReturn;
+    }
+
     /**
      * Main logic of the command
      */
@@ -69,8 +92,11 @@ public class GetLatestVersionForMavenPackages implements Runnable {
                 Statement sqLiteStatement = DatabaseOperationsClass.ConnectivitySubClass.createSqlStatement(
                         ConfigurationClass.STR_SQLITE,
                         sqLiteConnection)) {
-            final String strQueryToUse = DatabaseOperationsClass.getPreDefinedQuery(ConfigurationClass.STR_SQLITE,
-                    "MavenPackageDetails.sql");
+            final String strFilter = buildPackageNameFiltering();
+            final String strQueryToUse = String.format(
+                    DatabaseOperationsClass.getPreDefinedQuery(ConfigurationClass.STR_SQLITE,
+                            "MavenPackageDetails.sql")
+                    , strFilter);
             final Properties rsProperties = new Properties();
             rsProperties.put(DatabaseOperationsClass.STR_PURPOSE,
                     "List Maven packages within local database for latest version check and update if newer found");
@@ -101,9 +127,10 @@ public class GetLatestVersionForMavenPackages implements Runnable {
                     } else {
                         final String strFeedeback = String.format("For package %s"
                                 + " following analysis of maven-metadata.xml resulted in finding"
-                                + " same Last-Modified-UTC (%s) value as known on inside local database, "
+                                + " same Last-Modified-UTC (%s) value as known on inside local database (%s), "
                                 + "hence no further proceeding is neccessary",
                                 currentPackage,
+                                actualLastModifUtc,
                                 pkgProperties.getProperty("ProductLastModifiedUtc"));
                         LogExposureClass.LOGGER.info(strFeedeback);
                     }
@@ -147,6 +174,7 @@ public class GetLatestVersionForMavenPackages implements Runnable {
             final ZonedDateTime knownLastUtc = ZonedDateTime.parse(knownLastModifUtc.replace(" ", "T") + "Z");
             if (actualLastUtc.isAfter(knownLastUtc)) {
                 strPurpose = "Update mavenMetadataLastModifiedUtc attribute with newer value to Product";
+                haveToProceed = true;
             }
         }
         if (haveToProceed) {
