@@ -18,6 +18,8 @@ import org.jspecify.annotations.NonNull;
  * Handling Software releases logic
  */
 public final class EnvironmentSoftwareReleasesClass {
+    /** Constant for NULL value */
+    private static final String NULL_VALUE = "NULL";
 
     // Private constructor to prevent instantiation
     private EnvironmentSoftwareReleasesClass() {
@@ -41,12 +43,13 @@ public final class EnvironmentSoftwareReleasesClass {
                         + "]</div>");
                 newProperties.put("Product",
                         "<a href=\""
-                        + recordProperties.get("Releases")
+                        + recordProperties.get("ReleasesUrl")
                         + "\" target=\"_blank\"><span style=\"float:left;\">"
                         + recordProperties.get("ProductName")
                         + "<br/>["
                         + recordProperties.get("ProductId")
-                        + "]</span><span style=\"float:right;text-align:right;\">"
+                        + "]</span>"
+                        + "<span style=\"float:right;text-align:right;\">"
                         + recordProperties.get("BranchName")
                         + "<br/>["
                         + recordProperties.get("BranchId")
@@ -71,6 +74,13 @@ public final class EnvironmentSoftwareReleasesClass {
                         + "]");
                 newProperties.put("Profile",
                         recordProperties.get("Profile Name"));
+                newProperties.put("Type",
+                        (NULL_VALUE.equalsIgnoreCase(recordProperties.getProperty("MavenPackageName")) ?
+                                "" :
+                                "<i class=\"fa-brands fa-java fa-2x\"></i>")
+                        + (NULL_VALUE.equalsIgnoreCase(recordProperties.getProperty("GitHubUrl")) ?
+                                "" :
+                                "<i class=\"fa-brands fa-square-github fa-2x\"></i>"));
                 String lastRlsAgingDays = String.valueOf(recordProperties.get("Latest release aging days"));
                 if (ConfigurationClass.STR_NULL.equals(lastRlsAgingDays)) {
                     lastRlsAgingDays = "";

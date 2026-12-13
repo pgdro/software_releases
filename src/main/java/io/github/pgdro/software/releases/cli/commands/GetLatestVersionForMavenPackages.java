@@ -97,6 +97,7 @@ public class GetLatestVersionForMavenPackages implements Runnable {
                     DatabaseOperationsClass.getPreDefinedQuery(ConfigurationClass.STR_SQLITE,
                             "MavenPackageDetails.sql")
                     , strFilter);
+            LogExposureClass.LOGGER.info(strQueryToUse);
             final Properties rsProperties = new Properties();
             rsProperties.put(DatabaseOperationsClass.STR_PURPOSE,
                     "List Maven packages within local database for latest version check and update if newer found");

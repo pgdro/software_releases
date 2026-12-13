@@ -7,7 +7,7 @@ WITH
             , "pb"."BranchName"                                                 AS "BranchName"
             , "pb"."ProductId"                                                  AS "ProductId"
             , "pb"."BranchId"                                                   AS "BranchId"
-            , JSON_EXTRACT("pb"."BranchURLs", '$.Releases')                     AS "Releases"
+            , "pb"."ReleasesUrl"                                                AS "ReleasesUrl"
             , MAX("bv"."VersionId") OVER
                 (PARTITION BY
                       "o"."OrganizationName"
@@ -30,7 +30,8 @@ WITH
                 "pb"."BranchId"       = "bv"."BranchId"
         WHERE
                 "pb"."BranchStatus"         IN ('Active', 'Innovation', 'LTS')
-            AND "p"."ProductJsonDetails"    %s
+            AND "pb"."ReleasesUrl"          LIKE 'https://repo1.maven.org/maven2/%%'
+            AND "p"."MavenPackageName"      %s
     ),
     "CTE__FINAL"                                                                AS (
         SELECT
@@ -50,7 +51,7 @@ WITH
                 '$.defaultChecksumAlgorithm')                                   AS "ProductDefaultChecksumAlgorithm"
             , "ci"."BranchId"                                                   AS "BranchId"
             , "bv"."VersionId"                                                  AS "VersionId"
-            , "ci"."Releases"                                                   AS "Releases"
+            , "ci"."ReleasesUrl"                                                AS "ReleasesUrl"
             , "bv"."VersionCode"                                                AS "Latest release version"
             , "bv"."ReleaseDate"
                 || IF(LENGTH("bv"."ReleaseDate") = 10, ' 12:00', '')            AS "Latest release date"
@@ -73,8 +74,6 @@ WITH
             INNER JOIN "branch_versions"                                        AS "bv"   ON
                     "ci"."BranchId"              = "bv"."BranchId"
                 AND "ci"."Latest VersionId"      = "bv"."VersionId"
-        WHERE
-            "Releases" LIKE 'https://repo1.maven.org/maven2/%%'
     ),
     "CTE__Constants"                                                            AS (
         SELECT

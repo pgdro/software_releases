@@ -4,6 +4,8 @@ WITH
               "o"."OrganizationName"                                            AS "OrganizationName"
             , "p"."ProductName"                                                 AS "ProductName"
             , "p"."ProfileId"                                                   AS "ProfileId"
+            , "p"."MavenPackageName"                                            AS "MavenPackageName"
+            , "p"."GitHubUrl"                                                   AS "GitHubUrl"
             , "pb"."BranchName"                                                 AS "BranchName"
             , "o"."OrganizationId"                                              AS "OrganizationId"
             , "pb"."ProductId"                                                  AS "ProductId"
@@ -36,6 +38,8 @@ WITH
         SELECT
               "ci"."OrganizationName"                                           AS "OrganizationName"
             , "ci"."ProductName"                                                AS "ProductName"
+            , "ci"."MavenPackageName"                                           AS "MavenPackageName"
+            , "ci"."GitHubUrl"                                                  AS "GitHubUrl"
             , "ci"."BranchName"                                                 AS "BranchName"
             , "ci"."OrganizationId"                                             AS "OrganizationId"
             , "ci"."ProductId"                                                  AS "ProductId"
@@ -112,6 +116,8 @@ WITH
 SELECT
       "cf"."OrganizationName"
     , "cf"."ProductName"
+    , "cf"."MavenPackageName"
+    , "cf"."GitHubUrl"
     , "cf"."BranchName"
     , "cf"."OrganizationId"
     , "cf"."ProductId"
