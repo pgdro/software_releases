@@ -10,7 +10,7 @@ WITH
             , "o"."OrganizationId"                                              AS "OrganizationId"
             , "pb"."ProductId"                                                  AS "ProductId"
             , "pb"."BranchId"                                                   AS "BranchId"
-            , JSON_EXTRACT("pb"."BranchURLs", '$.Releases')                     AS "Releases"
+            , "pb"."ReleasesUrl"                                                AS "ReleasesUrl"
             , MAX("bv"."VersionId") OVER
                 (PARTITION BY
                       "o"."OrganizationName"
@@ -44,7 +44,7 @@ WITH
             , "ci"."OrganizationId"                                             AS "OrganizationId"
             , "ci"."ProductId"                                                  AS "ProductId"
             , "ci"."BranchId"                                                   AS "BranchId"
-            , "ci"."Releases"                                                   AS "Releases"
+            , "ci"."ReleasesUrl"                                                AS "ReleasesUrl"
             , "bv"."VersionCode"                                                AS "Latest release version"
             , "bv"."ReleaseDate"
                 || IF(LENGTH("bv"."ReleaseDate") = 10, ' 12:00', '')            AS "Latest release date"
@@ -122,7 +122,7 @@ SELECT
     , "cf"."OrganizationId"
     , "cf"."ProductId"
     , "cf"."BranchId"
-    , "cf"."Releases"
+    , "cf"."ReleasesUrl"
     , "cf"."Latest release version"
     , "cf"."Latest release date"
     , "cf"."Latest release aging days"
