@@ -101,13 +101,15 @@ public final class EnvironmentSoftwareReleasesClass {
     private static @NonNull String establishRowStyle(final @NonNull String agingDays) {
         String strRowColor = "#fff"; // white
         if (!agingDays.isEmpty()) {
-            final long[] longRanges = {14, 30, 90};
+            final long[] longRanges = {3, 14, 30, 90};
             final long longAging = BasicStructuresClass.convertStringIntoLong(agingDays);
             if (longAging <= longRanges[0]) {
-                strRowColor = "#51ff6d"; // bright green
+                strRowColor = "#0094FF;color:#FFFF00"; // blue background / yellow text;
             } else if (longAging <= longRanges[1]) {
-                strRowColor = "#ccffe8"; // washed out green
+                strRowColor = "#51ff6d"; // bright green
             } else if (longAging <= longRanges[2]) {
+                strRowColor = "#ccffe8"; // washed out green/blue
+            } else if (longAging <= longRanges[3]) {
                 strRowColor = "#fdffcc"; // washed out yellow
             }
         }
