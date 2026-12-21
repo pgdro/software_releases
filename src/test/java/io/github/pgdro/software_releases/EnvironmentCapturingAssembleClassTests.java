@@ -7,8 +7,9 @@ import java.util.Properties;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import io.github.pgdro.tools.core.ProjectClass;
+
 import io.github.pgdro.software.releases.environment.EnvironmentCapturingAssembleClass;
+import io.github.pgdro.tools.core.project.ProjectClass;
 
 /**
  * Testing for EnvironmentCapturingAssembleClass

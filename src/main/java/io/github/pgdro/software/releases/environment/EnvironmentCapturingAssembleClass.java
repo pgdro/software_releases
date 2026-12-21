@@ -3,10 +3,12 @@ package io.github.pgdro.software.releases.environment;
 
 import io.github.pgdro.tools.core.BasicStructuresClass;
 import io.github.pgdro.tools.core.ConfigurationClass;
-import io.github.pgdro.tools.core.ProjectClass;
 import io.github.pgdro.tools.core.ShellingClass;
 import io.github.pgdro.tools.core.StringingClass;
 import io.github.pgdro.tools.core.log.LogExposureClass;
+import io.github.pgdro.tools.core.project.ComponentsClass;
+import io.github.pgdro.tools.core.project.ProjectClass;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -150,14 +152,16 @@ public final class EnvironmentCapturingAssembleClass {
         strJsonString.append(",\"Software\":").append(strSoftware);
         final String strFeedbackS = "I just captured Software information...";
         LogExposureClass.LOGGER.debug(strFeedbackS);
-        final String strAppDetails = ProjectClass.ApplicationSubClass.getApplicationDetails();
+        final String strAppDetails = ComponentsClass.ApplicationSubClass.getApplicationDetails();
         strJsonString.append(',').append(strAppDetails);
         final String strEnvironment
                 = BasicStructuresClass.ListAndMapSubClass.getMapIntoJsonString(gatherEnvironmentDetails());
         final String strFeedbackEnv = "I just captured Environment information...";
         LogExposureClass.LOGGER.debug(strFeedbackEnv);
         strJsonString.append(",\"Environment\":").append(strEnvironment).append('}');
-        return StringingClass.StringCleaningSubClass.ensureEscapingOnEndOfLineAndTabs(strJsonString.toString());
+        return StringingClass
+                .StringCleaningSubClass
+                .ensureEscapingOnEndOfLineAndTabs(strJsonString.toString());
     }
 
     /**
@@ -192,7 +196,7 @@ public final class EnvironmentCapturingAssembleClass {
         resultReleases.addAll(BasicStructuresClass.ListAndMapSubClass.convertMapOfStringsIntoListOfProperties(
                 "Software - Storage", OshiUsageClass.getDetailsAboutAvailableStoragePartitions()));
         resultReleases.addAll(BasicStructuresClass.ListAndMapSubClass.convertMapOfStringsIntoListOfProperties(
-                "Application", ProjectClass.ApplicationSubClass.getApplicationDetailsIntoMap()));
+                "Application", ComponentsClass.ApplicationSubClass.getApplicationDetailsIntoMap()));
         return resultReleases;
     }
 

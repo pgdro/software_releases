@@ -4,11 +4,12 @@ WITH
               "o"."OrganizationName"                                            AS "OrganizationName"
             , "p"."ProductName"                                                 AS "ProductName"
             , "p"."ProductJsonDetails"                                          AS "ProductJsonDetails"
+            , "p"."MavenCentralGroupUrl"                                        AS "MavenCentralGroupUrl"
             , "pb"."BranchName"                                                 AS "BranchName"
             , "pb"."ProductId"                                                  AS "ProductId"
             , "pb"."BranchId"                                                   AS "BranchId"
             , "pb"."ReleasesUrl"                                                AS "ReleasesUrl"
-            , MAX("bv"."VersionId") OVER
+            , FIRST_VALUE("bv"."VersionId") OVER
                 (PARTITION BY
                       "o"."OrganizationName"
                     , "p"."ProductName"
@@ -30,7 +31,7 @@ WITH
                 "pb"."BranchId"       = "bv"."BranchId"
         WHERE
                 "pb"."BranchStatus"         IN ('Active', 'Innovation', 'LTS')
-            AND "pb"."ReleasesUrl"          LIKE 'https://repo1.maven.org/maven2/%%'
+            AND "p"."MavenCentralGroupUrl"  LIKE 'https://repo1.maven.org/maven2/%%'
             AND "p"."MavenPackageName"      %s
     ),
     "CTE__FINAL"                                                                AS (
@@ -40,6 +41,7 @@ WITH
             , "ci"."BranchName"                                                 AS "BranchName"
             , "ci"."ProductId"                                                  AS "ProductId"
             , "ci"."ProductJsonDetails"                                         AS "ProductJsonDetails"
+            , "ci"."MavenCentralGroupUrl"                                       AS "MavenCentralGroupUrl"
             , JSON_EXTRACT("ci"."ProductJsonDetails", '$.groupId')
                 || ':'
                 || JSON_EXTRACT("ci"."ProductJsonDetails", '$.artifactId')      AS "ProductPackage"

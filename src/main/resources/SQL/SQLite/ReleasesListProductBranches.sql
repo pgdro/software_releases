@@ -11,7 +11,7 @@ WITH
             , "pb"."ProductId"                                                  AS "ProductId"
             , "pb"."BranchId"                                                   AS "BranchId"
             , "pb"."ReleasesUrl"                                                AS "ReleasesUrl"
-            , MAX("bv"."VersionId") OVER
+            , FIRST_VALUE("bv"."VersionId") OVER
                 (PARTITION BY
                       "o"."OrganizationName"
                     , "p"."ProductName"

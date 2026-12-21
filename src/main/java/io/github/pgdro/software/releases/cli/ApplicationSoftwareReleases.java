@@ -5,6 +5,7 @@ import io.github.pgdro.software.releases.cli.commands.CaptureEnvironmentDetailsI
 import io.github.pgdro.software.releases.cli.commands.GetInformationFromDatabase;
 import io.github.pgdro.software.releases.cli.commands.GetLatestVersionForMavenPackages;
 import io.github.pgdro.software.releases.cli.commands.JsonSplit;
+import io.github.pgdro.software.releases.cli.commands.ReflectMavenProjectDependenciesIntoLocalDatabase;
 import io.github.pgdro.software.releases.cli.commands.WebUserInterface;
 import io.github.pgdro.tools.core.InteractiveInputClass;
 import java.nio.file.Path;
@@ -20,6 +21,7 @@ import picocli.CommandLine;
                 GetInformationFromDatabase.class,
                 GetLatestVersionForMavenPackages.class,
                 JsonSplit.class,
+                ReflectMavenProjectDependenciesIntoLocalDatabase.class,
                 WebUserInterface.class,
         }
 )

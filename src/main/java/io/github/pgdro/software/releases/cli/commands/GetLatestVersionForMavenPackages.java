@@ -82,6 +82,24 @@ public class GetLatestVersionForMavenPackages implements Runnable {
     }
 
     /**
+     * Logic to gather Maven packages details from local DB
+     * @return Properties
+     */
+    private final Properties buildPropertiesWithRelevantMavenPackageDetails() {
+        final String strFilter = buildPackageNameFiltering();
+        final String strQueryToUse = String.format(
+                DatabaseOperationsClass.getPreDefinedQuery(ConfigurationClass.STR_SQLITE,
+                        "MavenPackageDetails.sql")
+                , strFilter);
+        LogExposureClass.LOGGER.info(strQueryToUse);
+        final Properties rsProperties = new Properties();
+        rsProperties.put(DatabaseOperationsClass.STR_PURPOSE,
+                "List Maven packages within local database for latest version check and update if newer found");
+        rsProperties.put(DatabaseOperationsClass.STR_QUERY2USE, strQueryToUse);
+        return rsProperties;
+    }
+
+    /**
      * Main logic of the command
      */
     @Override
@@ -92,23 +110,13 @@ public class GetLatestVersionForMavenPackages implements Runnable {
                 Statement sqLiteStatement = DatabaseOperationsClass.ConnectivitySubClass.createSqlStatement(
                         ConfigurationClass.STR_SQLITE,
                         sqLiteConnection)) {
-            final String strFilter = buildPackageNameFiltering();
-            final String strQueryToUse = String.format(
-                    DatabaseOperationsClass.getPreDefinedQuery(ConfigurationClass.STR_SQLITE,
-                            "MavenPackageDetails.sql")
-                    , strFilter);
-            LogExposureClass.LOGGER.info(strQueryToUse);
-            final Properties rsProperties = new Properties();
-            rsProperties.put(DatabaseOperationsClass.STR_PURPOSE,
-                    "List Maven packages within local database for latest version check and update if newer found");
-            rsProperties.put(DatabaseOperationsClass.STR_QUERY2USE, strQueryToUse);
+            final Properties rsProperties = buildPropertiesWithRelevantMavenPackageDetails();
             final List<Properties> mavenPackages = DatabaseOperationsClass
                     .ResultSettingSubClass
                     .getResultSetStandardized(sqLiteStatement, rsProperties, new Properties());
             mavenPackages.forEach(pkgProperties -> {
                 final String currentPackage = pkgProperties.getProperty("ProductPackage");
-                MavenCentralInformationRetrievalClass
-                        .setRelevantPackageName(currentPackage);
+                MavenCentralInformationRetrievalClass.setRelevantPackageName(currentPackage);
                 final String actualLastModifUtc = MavenCentralInformationRetrievalClass
                         .getMavenMetadataXmlLastModifiedUtcAttributeValue();
                 if (actualLastModifUtc == null) {
