@@ -4,6 +4,8 @@ WITH
               "o"."OrganizationName"                                            AS "OrganizationName"
             , "p"."ProductName"                                                 AS "ProductName"
             , "p"."ProductJsonDetails"                                          AS "ProductJsonDetails"
+            , JSON_EXTRACT("p"."ProductJsonDetails", '$.parentArtifactId')      AS "ProductParentArtifactId"
+            , JSON_EXTRACT("p"."ProductJsonDetails", '$.artifactId')            AS "ProtuctArtifactId"
             , "p"."MavenCentralGroupUrl"                                        AS "MavenCentralGroupUrl"
             , "pb"."BranchName"                                                 AS "BranchName"
             , "pb"."ProductId"                                                  AS "ProductId"
@@ -40,17 +42,17 @@ WITH
             , "bv"."VersionCode"                                                AS "VersionCode"
             , "ci"."MavenCentralGroupUrl"                                       AS "MavenCentralGroupUrl"
             , "ci"."MavenCentralGroupUrl"
-                || JSON_EXTRACT("ci"."ProductJsonDetails", '$.parentArtifactId')
+                || "ci"."ProductParentArtifactId"
                 || "/" || "bv"."VersionCode"
-                || "/" || JSON_EXTRACT("ci"."ProductJsonDetails", '$.parentArtifactId')
+                || "/" || "ci"."ProductParentArtifactId"
                 || "-" || "bv"."VersionCode" || ".pom"                          AS "Latest version Parent Project Object Model URL"
-            , JSON_EXTRACT("ci"."ProductJsonDetails", '$.parentArtifactId')
+            , "ci"."ProductParentArtifactId"
                 || "-" || "bv"."VersionCode" || ".pom"                          AS "Parent Project Object Model Name"
             , "ci"."ReleasesUrl"
                 || "bv"."VersionCode"
-                || "/" || JSON_EXTRACT("ci"."ProductJsonDetails", '$.artifactId')
+                || "/" || "ci"."ProtuctArtifactId"
                 || "-" || "bv"."VersionCode" || ".pom"                          AS "Latest version Project Object Model URL"
-            , JSON_EXTRACT("ci"."ProductJsonDetails", '$.artifactId')
+            , "ci"."ProtuctArtifactId"
                 || "-" || "bv"."VersionCode" || ".pom"                          AS "Project Object Model Name"
         FROM
             "CTE__INITIAL"                                                      AS "ci"
@@ -58,7 +60,6 @@ WITH
                     "ci"."BranchId"              = "bv"."BranchId"
                 AND "ci"."Latest VersionId"      = "bv"."VersionId"
     )
-SELECT
-    *
+SELECT *
 FROM
     "CTE__FINAL";
