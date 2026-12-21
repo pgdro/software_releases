@@ -33,33 +33,28 @@ WITH
                 "pb"."BranchStatus"         IN ('Active', 'Innovation', 'LTS')
             AND "pb"."ReleasesUrl"          LIKE 'https://repo1.maven.org/maven2/%%'
             AND "p"."MavenPackageName"      %s
-    ),
-    "CTE__FINAL"                                                                AS (
-        SELECT
-              "ci"."ProductId"                                                  AS "ProductId"
-            , "ci"."BranchId"                                                   AS "BranchId"
-            , "bv"."VersionId"                                                  AS "VersionId"
-            , "bv"."VersionCode"                                                AS "VersionCode"
-            , "ci"."MavenCentralGroupUrl"                                       AS "MavenCentralGroupUrl"
-            , "ci"."MavenCentralGroupUrl"
-                || "ci"."ProductParentArtifactId"
-                || "/" || "bv"."VersionCode"
-                || "/" || "ci"."ProductParentArtifactId"
-                || "-" || "bv"."VersionCode" || ".pom"                          AS "Latest version Parent Project Object Model URL"
-            , "ci"."ProductParentArtifactId"
-                || "-" || "bv"."VersionCode" || ".pom"                          AS "Parent Project Object Model Name"
-            , "ci"."ReleasesUrl"
-                || "bv"."VersionCode"
-                || "/" || "ci"."ProtuctArtifactId"
-                || "-" || "bv"."VersionCode" || ".pom"                          AS "Latest version Project Object Model URL"
-            , "ci"."ProtuctArtifactId"
-                || "-" || "bv"."VersionCode" || ".pom"                          AS "Project Object Model Name"
-        FROM
-            "CTE__INITIAL"                                                      AS "ci"
-            INNER JOIN "branch_versions"                                        AS "bv"   ON
-                    "ci"."BranchId"              = "bv"."BranchId"
-                AND "ci"."Latest VersionId"      = "bv"."VersionId"
     )
-SELECT *
+SELECT
+      "ci"."ProductId"                                                  AS "ProductId"
+    , "ci"."BranchId"                                                   AS "BranchId"
+    , "bv"."VersionId"                                                  AS "VersionId"
+    , "bv"."VersionCode"                                                AS "VersionCode"
+    , "ci"."MavenCentralGroupUrl"                                       AS "MavenCentralGroupUrl"
+    , "ci"."MavenCentralGroupUrl"
+        || "ci"."ProductParentArtifactId"
+        || "/" || "bv"."VersionCode"
+        || "/" || "ci"."ProductParentArtifactId"
+        || "-" || "bv"."VersionCode" || ".pom"                          AS "Latest version Parent Project Object Model URL"
+    , "ci"."ProductParentArtifactId"
+        || "-" || "bv"."VersionCode" || ".pom"                          AS "Parent Project Object Model Name"
+    , "ci"."ReleasesUrl"
+        || "bv"."VersionCode"
+        || "/" || "ci"."ProtuctArtifactId"
+        || "-" || "bv"."VersionCode" || ".pom"                          AS "Latest version Project Object Model URL"
+    , "ci"."ProtuctArtifactId"
+        || "-" || "bv"."VersionCode" || ".pom"                          AS "Project Object Model Name"
 FROM
-    "CTE__FINAL";
+    "CTE__INITIAL"                                                      AS "ci"
+    INNER JOIN "branch_versions"                                        AS "bv"   ON
+            "ci"."BranchId"              = "bv"."BranchId"
+        AND "ci"."Latest VersionId"      = "bv"."VersionId";
