@@ -3,6 +3,7 @@ package io.github.pgdro.software.releases.cli;
 
 import io.github.pgdro.software.releases.cli.commands.CaptureEnvironmentDetailsIntoJsonFile;
 import io.github.pgdro.software.releases.cli.commands.GetInformationFromDatabase;
+import io.github.pgdro.software.releases.cli.commands.GetLatestVersionForGithubRepositories;
 import io.github.pgdro.software.releases.cli.commands.GetLatestVersionForMavenPackages;
 import io.github.pgdro.software.releases.cli.commands.JsonSplit;
 import io.github.pgdro.software.releases.cli.commands.ReflectMavenProjectDependenciesIntoLocalDatabase;
@@ -19,6 +20,7 @@ import picocli.CommandLine;
         subcommands = {
                 CaptureEnvironmentDetailsIntoJsonFile.class,
                 GetInformationFromDatabase.class,
+                GetLatestVersionForGithubRepositories.class,
                 GetLatestVersionForMavenPackages.class,
                 JsonSplit.class,
                 ReflectMavenProjectDependenciesIntoLocalDatabase.class,
